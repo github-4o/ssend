@@ -11,6 +11,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -33,7 +34,6 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        // Start the permanent foreground service
         ScreenshotService.start(this)
 
         setContent {
@@ -51,8 +51,8 @@ fun MainScreen() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val configFlow = remember { ServerPrefs.configFlow(context) }
-    
-    var currentConfig by remember { mutableStateOf(ServerPrefs.ServerConfig("", "")) }
+
+    var currentConfig by remember { mutableStateOf(ServerPrefs.ServerConfig("", "", false)) }
     var ipInput by remember { mutableStateOf("") }
     var portInput by remember { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
@@ -60,8 +60,8 @@ fun MainScreen() {
     LaunchedEffect(Unit) {
         configFlow.collect { config ->
             currentConfig = config
-            if (ipInput.isBlank()) ipInput = config.ip
-            if (portInput.isBlank()) portInput = config.port
+            if (ipInput.isBlank() && config.ip.isNotBlank()) ipInput = config.ip
+            if (portInput.isBlank() && config.port.isNotBlank()) portInput = config.port
         }
     }
 
@@ -96,6 +96,23 @@ fun MainScreen() {
             modifier = Modifier.fillMaxWidth()
         )
 
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Auto-send on capture", style = MaterialTheme.typography.bodyLarge)
+            Switch(
+                checked = currentConfig.autoSend,
+                onCheckedChange = { isChecked ->
+                    scope.launch {
+                        ServerPrefs.setAutoSend(context, isChecked)
+                        Toast.makeText(context, if (isChecked) "Auto-send enabled" else "Auto-send disabled", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            )
+        }
+
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
                 onClick = {
@@ -127,7 +144,7 @@ fun MainScreen() {
 
         if (currentConfig.ip.isNotBlank() && currentConfig.port.isNotBlank()) {
             Text(
-                "Active Target: http://${currentConfig.ip}:${currentConfig.port}", 
+                "Active Target: http://${currentConfig.ip}:${currentConfig.port}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.primary
             )

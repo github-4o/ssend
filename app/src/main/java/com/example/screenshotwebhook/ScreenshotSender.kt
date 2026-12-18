@@ -16,7 +16,7 @@ import java.util.concurrent.TimeUnit
 
 object ScreenshotSender {
     private const val TAG = "ScreenshotSender"
-    
+
     private val client = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
@@ -49,7 +49,7 @@ object ScreenshotSender {
 
     suspend fun send(context: Context): Result<String> = withContext(Dispatchers.IO) {
         val config = ServerPrefs.configFlow(context).first()
-        
+
         if (config.ip.isBlank() || config.port.isBlank()) {
             return@withContext Result.failure(IllegalStateException("Server IP and Port must be configured"))
         }
@@ -77,6 +77,10 @@ object ScreenshotSender {
         try {
             client.newCall(request).execute().use { response ->
                 if (response.isSuccessful) {
+                    // Remove successfully sent screenshots in all modes of operation
+                    if (file.exists()) {
+                        file.delete()
+                    }
                     Result.success("Sent ${file.name} to $url")
                 } else {
                     Result.failure(RuntimeException("HTTP ${response.code}: ${response.message}"))
